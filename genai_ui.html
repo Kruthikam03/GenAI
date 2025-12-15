@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>GenAI Playground</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 900px;
+      margin: 20px auto;
+      padding: 10px;
+    }
+    h1 {
+      text-align: center;
+    }
+    .mode-select {
+      margin-bottom: 10px;
+    }
+    textarea {
+      width: 100%;
+      min-height: 80px;
+      padding: 8px;
+      box-sizing: border-box;
+      font-family: inherit;
+    }
+    button {
+      margin-top: 10px;
+      padding: 8px 16px;
+      cursor: pointer;
+    }
+    .response-box {
+      margin-top: 20px;
+      border: 1px solid #ccc;
+      padding: 10px;
+      white-space: pre-wrap;
+      background: #fafafa;
+    }
+    .label {
+      font-weight: bold;
+      margin-top: 10px;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <h1>GenAI Playground</h1>
+
+  <div class="mode-select">
+    <label>Select mode:</label>
+    <label><input type="radio" name="mode" value="chat" checked /> Chat</label>
+    <label><input type="radio" name="mode" value="rag" /> RAG</label>
+    <label><input type="radio" name="mode" value="agent" /> Agent</label>
+  </div>
+
+  <label class="label">Your message / question:</label>
+  <textarea id="userInput" placeholder="Type your question here..."></textarea>
+
+  <button id="sendBtn">Send</button>
+
+  <div class="response-box" id="responseBox">
+    <strong>Response will appear here...</strong>
+  </div>
+
+  <script>
+    const API_BASE = "http://127.0.0.1:8000";
+
+    document.getElementById("sendBtn").addEventListener("click", async () => {
+      const text = document.getElementById("userInput").value.trim();
+      if (!text) {
+        alert("Please enter a message.");
+        return;
+      }
+
+      const mode = document.querySelector('input[name="mode"]:checked').value;
+      let url = "";
+      let payload = {};
+
+      if (mode === "chat") {
+        url = API_BASE + "/chat";
+        payload = { message: text };
+      } else if (mode === "rag") {
+        url = API_BASE + "/rag";
+        payload = { question: text, top_k: 3 };
+      } else if (mode === "agent") {
+        url = API_BASE + "/agent";
+        payload = { query: text };
+      }
+
+      const box = document.getElementById("responseBox");
+      box.textContent = "Loading...";
+
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          box.textContent = "Error: " + res.status + " " + errText;
+          return;
+        }
+
+        const data = await res.json();
+
+        // Format response based on mode
+        if (mode === "chat") {
+          box.textContent = "Reply:\n" + data.reply;
+        } else if (mode === "rag") {
+          box.textContent =
+            "Answer:\n" +
+            data.answer +
+            "\n\nContext used:\n- " +
+            data.context.join("\n- ");
+        } else if (mode === "agent") {
+          let txt = "Answer:\n" + data.answer;
+          if (data.tool_used) {
+            txt += "\n\nTool used: " + data.tool_used;
+            txt += "\nDetails: " + JSON.stringify(data.tool_details, null, 2);
+          }
+          box.textContent = txt;
+        }
+      } catch (e) {
+        box.textContent = "Error calling API: " + e;
+      }
+    });
+  </script>
+</body>
+</html>

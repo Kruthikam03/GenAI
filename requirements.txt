@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+ollama
+transformers
+torch
+sentence_transformers
+chromadb
+pypdf
+requests
